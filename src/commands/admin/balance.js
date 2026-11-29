@@ -2,10 +2,16 @@ import axios from "axios";
 import { PREFIX, SPIDER_API_BASE_URL, SPIDER_API_TOKEN } from "../../config.js";
 import { DangerError } from "../../errors/index.js";
 
+// shortcut: respaldo para los campos requests_*, que la API elimina el 23/01/2027; bórralo después.
+function formatCredits(credits, requests) {
+  const value = credits ?? requests;
+  return value != null ? Number(value).toLocaleString("es-ES") : "0";
+}
+
 export default {
   name: "balance",
-  description: "Consulta el saldo de requests restantes de la Spider X API",
-  commands: ["balance"],
+  description: "Consulta el saldo de créditos restantes de la Spider X API",
+  commands: ["balance", "creditos"],
   usage: `${PREFIX}balance`,
   /**
    * @param {CommandHandleProps} props
@@ -19,18 +25,24 @@ export default {
     );
 
     if (!response.data.success) {
-      throw new DangerError(`Error al consultar saldo! ${response.message}`);
+      throw new DangerError(
+        `Error al consultar saldo! ${response.data.message ?? ""}`.trim(),
+      );
     }
 
-    const { user, plan, requests_left, end_date } = response.data;
+    const { user, plan, end_date, ...data } = response.data;
 
     const [year, month, day] = end_date.split("-");
+    const total = formatCredits(data.total_credits, data.total_requests);
+    const used = formatCredits(data.credits_used, data.requests_used);
+    const left = formatCredits(data.credits_left, data.requests_left);
 
     await sendSuccessReply(`🤖 *Saldo de la Spider X API*
       
 👤 *Usuario:* ${user}
 📦 *Plan:* ${plan}
-🔢 *Requests restantes:* ${requests_left}
+📊 *Resumen:* ${used}/${total} créditos
+🔢 *Créditos restantes:* ${left}
 📅 *Validez del plan:* ${day}/${month}/${year}`);
   },
 };
